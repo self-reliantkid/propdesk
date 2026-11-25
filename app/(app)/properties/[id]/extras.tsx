@@ -12,6 +12,57 @@ import { JobList } from "@/components/job-list";
 import { OPEN_JOB_STATUSES } from "@/lib/constants";
 import { formatDate } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
+import { endOfYear, startOfYear, todayIn } from "@/lib/dates";
+import { financeSummary } from "@/lib/services/finance";
+import { EXPENSE_CATEGORIES, labelOf } from "@/lib/constants";
+
+async function MoneyTab({ ctx, propertyId }: { ctx: Ctx; propertyId: string }) {
+  const year = todayIn(ctx.org.timezone).getUTCFullYear();
+  const cur = ctx.org.currency;
+  const [thisYear, lastYear] = await Promise.all([
+    financeSummary(ctx.db, startOfYear(year), endOfYear(year), { propertyId }),
+    financeSummary(ctx.db, startOfYear(year - 1), endOfYear(year - 1), { propertyId }),
+  ]);
+  const t = thisYear.totals;
+  const cats = Object.entries(t.byCategory).sort((a, b) => b[1] - a[1]);
+  return (
+    <div className="space-y-4">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <StatCard label={`Rent received ${year}`} value={formatMoney(t.income, cur)} />
+        <StatCard label={`Expenses ${year}`} value={formatMoney(t.expenses, cur)} />
+        <StatCard label={`Profit ${year}`} value={formatMoney(t.profit, cur)} tone={t.profit >= 0 ? "good" : "bad"} />
+        <StatCard label={`Profit ${year - 1}`} value={formatMoney(lastYear.totals.profit, cur)} />
+      </div>
+      <Card>
+        <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+          <CardTitle>Expenses by category, {year}</CardTitle>
+          <div className="flex gap-2">
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/expenses?property=${propertyId}&period=year`}>See expenses</Link>
+            </Button>
+            <Button asChild variant="outline" size="sm">
+              <Link href={`/finances?property=${propertyId}`}>Month by month</Link>
+            </Button>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {cats.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No expenses recorded this year.</p>
+          ) : (
+            <ul className="divide-y text-sm">
+              {cats.map(([c, v]) => (
+                <li key={c} className="flex justify-between py-2">
+                  <span>{labelOf(EXPENSE_CATEGORIES, c)}</span>
+                  <span className="tabular-nums">{formatMoney(v, cur)}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
 
 export async function PropertyStats({ ctx, propertyId }: { ctx: Ctx; propertyId: string }) {
   const [open, lifetime] = await Promise.all([
@@ -32,6 +83,7 @@ export function PropertyExtraTriggers({ ctx }: { ctx: Ctx }) {
       {ctx.can("lease.view") && <TabsTrigger value="tenants">Tenants</TabsTrigger>}
       {ctx.can("maintenance.view") && <TabsTrigger value="repairs">Repairs</TabsTrigger>}
       {ctx.can("inspection.view") && <TabsTrigger value="inspections">Inspections</TabsTrigger>}
+      {ctx.can("reports.financial") && <TabsTrigger value="money">Money</TabsTrigger>}
     </>
   );
 }
@@ -42,6 +94,11 @@ export async function PropertyExtraTabs({ ctx, propertyId }: { ctx: Ctx; propert
     : [];
   return (
     <>
+      {ctx.can("reports.financial") && (
+        <TabsContent value="money">
+          <MoneyTab ctx={ctx} propertyId={propertyId} />
+        </TabsContent>
+      )}
       {ctx.can("lease.view") && (
         <TabsContent value="tenants">
           <LeaseHistory ctx={ctx} where={{ unit: { propertyId } }} showUnit />
