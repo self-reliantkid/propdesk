@@ -58,6 +58,8 @@ key decisions taken while building it.
 | Notifications | `Notifier` with pluggable `Channel`s: `inApp`, `email` (nodemailer/SMTP), `sms` and `whatsapp` stubs with a provider interface. Every attempt is written to `Notification` with status SENT / FAILED / SKIPPED and a reason — nothing is silently dropped. | Meets "log every notification", easy to add Twilio/Hubtel/etc later. |
 | UI | Tailwind CSS v4 + shadcn/ui components (copied into `components/ui`), native `<select>` for mobile friendliness, recharts for charts, plain-language labels. | Accessible, simple for non-technical owners. |
 | PWA | `app/manifest.ts`, icons, and a small service worker providing an offline fallback page. | Installable on phones. |
+| Lease renewals | Renewing early keeps the current lease ACTIVE until its end date; the daily job marks it RENEWED once the new lease takes over. | The tenant keeps a current lease for reminders, rent charges and the portal until the renewal starts. |
+| Deployment | One Docker image (`node:22-alpine`, which already has OpenSSL for Prisma) runs the app or the worker; `prisma db push` on start (refuses data loss); `scripts/first-run.ts` seeds demo data or the first organisation on an empty database. | One command to start, no system packages to download, safe repeated starts. |
 | Tenant portal | Separate route group `/portal`, role `TENANT`, behind `TENANT_PORTAL_ENABLED=false` by default. Tenants only see their own leases, balance, receipts and repair requests. | Optional extra as in the proposal. |
 
 ## 3. Roles & permissions
@@ -101,7 +103,7 @@ Deployment level: `LoginAttempt`, `BackupRecord`.
 
 ```
 app/
-  (auth)/login, (auth)/2fa           sign-in screens
+  (auth)/login                       sign-in (password, then two-step code when enabled)
   (app)/dashboard                    dashboard
   (app)/properties[/id][/units/id]   property register
   (app)/tenants, (app)/leases        tenants & leases
@@ -117,7 +119,8 @@ app/
 components/ (ui/ = shadcn, plus app components)
 lib/ (auth, db, permissions, domain/, notify/, storage, backup, import, pdf, audit, format, validation)
 prisma/ (schema.prisma, seed.ts)
-scripts/ (worker.ts, backup.ts, restore.ts, create-org.ts, prisma-provider.mjs)
+scripts/ (worker.ts, backup.ts, restore.ts, create-org.ts, reset-password.ts, first-run.ts, prisma-provider.mjs)
+docker/ (entrypoint.sh)
 tests/ (unit + integration, vitest)
 ```
 
@@ -137,3 +140,6 @@ tests/ (unit + integration, vitest)
 12. Tests, seed data, documentation, final polish
 
 After each phase: type-check, lint, run tests, build, start the app and smoke-test, then commit.
+
+**Status:** all 12 phases complete. See [FEATURES.md](FEATURES.md) for the feature-by-feature map
+and what still needs configuration.

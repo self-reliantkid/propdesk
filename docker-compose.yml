@@ -1,0 +1,59 @@
+# PropertyDesk: web app + background worker + PostgreSQL.
+#   ./start.sh            (creates .env with random secrets on first run, then starts everything)
+# or
+#   docker compose up -d --build
+# Settings come from .env (copy .env.example). DATABASE_URL, UPLOAD_DIR and BACKUP_LOCAL_DIR are
+# set here so they always point at the containers and volumes below.
+name: propertydesk
+
+x-app: &app
+  build: .
+  image: propertydesk:latest
+  env_file: .env
+  environment:
+    DB_PROVIDER: postgresql
+    DATABASE_URL: postgresql://${POSTGRES_USER:-pms}:${POSTGRES_PASSWORD:-pms}@db:5432/${POSTGRES_DB:-pms}?schema=public
+    UPLOAD_DIR: /app/data/uploads
+    BACKUP_LOCAL_DIR: /app/backups
+  volumes:
+    - uploads:/app/data
+    - backups:/app/backups
+  init: true
+  restart: unless-stopped
+  depends_on:
+    db:
+      condition: service_healthy
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pms}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pms}
+      POSTGRES_DB: ${POSTGRES_DB:-pms}
+      TZ: Africa/Accra
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  app:
+    <<: *app
+    command: ["app"]
+    ports:
+      - "${APP_PORT:-3000}:3000"
+
+  worker:
+    <<: *app
+    command: ["worker"]
+    healthcheck:
+      disable: true
+
+volumes:
+  pgdata:
+  uploads:
+  backups:

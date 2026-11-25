@@ -25,7 +25,6 @@ const securityHeaders = [
 ];
 
 const nextConfig: NextConfig = {
-  output: "standalone",
   poweredByHeader: false,
   serverExternalPackages: ["pdfkit", "exceljs", "adm-zip", "node-cron", "bcryptjs", "nodemailer"],
   experimental: {
