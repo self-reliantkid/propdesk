@@ -19,4 +19,12 @@ function Alert({ className, variant, ...props }: React.ComponentProps<"div"> & V
   return <div role="alert" className={cn(alertVariants({ variant }), className)} {...props} />;
 }
 
-export { Alert };
+function AlertTitle({ className, ...props }: React.ComponentProps<"p">) {
+  return <p className={cn("font-medium", className)} {...props} />;
+}
+
+function AlertDescription({ className, ...props }: React.ComponentProps<"div">) {
+  return <div className={cn("text-foreground/80", className)} {...props} />;
+}
+
+export { Alert, AlertTitle, AlertDescription };
