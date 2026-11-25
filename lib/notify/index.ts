@@ -47,6 +47,8 @@ async function deliver(
   key: string | undefined,
   send: () => Promise<DeliveryResult>,
 ): Promise<Outcome> {
+  // Skip known duplicates up front so the unique-index violation (still caught below for races) stays rare.
+  if (key && (await prisma.notification.count({ where: { organizationId: base.orgId, channel, dedupeKey: key } }))) return { channel, recipient, status: "DUPLICATE" };
   let row;
   try {
     row = await prisma.notification.create({

@@ -32,7 +32,7 @@ export default async function LeasesPage({ searchParams }: { searchParams: Searc
 
   const where: Prisma.LeaseWhereInput = {
     ...(status === "EXPIRING"
-      ? { status: "ACTIVE", endDate: { gte: today, lte: addDays(today, leadDays) } }
+      ? { status: "ACTIVE", endDate: { gte: today, lte: addDays(today, leadDays) }, renewedBy: null }
       : status
         ? { status }
         : { status: { in: ["ACTIVE", "UPCOMING"] } }),

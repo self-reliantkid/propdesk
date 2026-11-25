@@ -35,7 +35,9 @@ export async function syncLeaseCharges(db: ScopedDb, lease: LeaseRow, through: D
 
 /** Updates lease status (UPCOMING → ACTIVE → ENDED) and unit occupancy according to dates. */
 export async function refreshLeaseStatus(db: ScopedDb, lease: LeaseRow & { unitId: string }, today: Date) {
-  const next = leaseStatusOn(lease, today);
+  let next = leaseStatusOn(lease, today);
+  // A lease that ran to its end date and was followed by a renewal is recorded as RENEWED.
+  if (next === "ENDED" && (await db.lease.count({ where: { previousLeaseId: lease.id } }))) next = "RENEWED";
   if (next !== lease.status) {
     await db.lease.update({ where: { id: lease.id }, data: { status: next } });
     if (next === "ACTIVE") await db.unit.update({ where: { id: lease.unitId }, data: { status: "OCCUPIED" } });

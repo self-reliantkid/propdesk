@@ -73,7 +73,7 @@ export default async function LeasePage({ params }: { params: Promise<{ id: stri
                   <SubmitButton>Renew lease</SubmitButton>
                 </FormDialog>
               )}
-              {(open || lease.status === "ENDED") && (
+              {(open || lease.status === "ENDED") && !lease.renewedBy && (
                 <FormDialog trigger={<><CalendarX2 /> End lease</>} variant="outline" title="End this lease" description="Use this when the tenant moves out or the lease is terminated early. Rent charges after the end date are removed and the last period is pro-rated." action={terminateLease.bind(null, id)} wide>
                   <FormGrid>
                     <Field name="endDate" label="Last day of the lease" type="date" defaultValue={toDateInput(today)} required />
@@ -105,7 +105,7 @@ export default async function LeasePage({ params }: { params: Promise<{ id: stri
         }
       />
       <div className="space-y-4">
-        {lease.status === "ACTIVE" && daysLeft !== null && daysLeft <= 60 && daysLeft >= 0 && (
+        {lease.status === "ACTIVE" && !lease.renewedBy && daysLeft !== null && daysLeft <= 60 && daysLeft >= 0 && (
           <Alert variant="warning">
             <CalendarX2 />
             <div>

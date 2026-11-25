@@ -34,6 +34,8 @@ export async function runDailyJobs(orgId: string): Promise<DailyResult> {
   };
 
   await step("lease statuses", async () => {
+    // Repair leases renewed early under the old rule (marked RENEWED while still in their term).
+    await db.lease.updateMany({ where: { status: "RENEWED", startDate: { lte: today }, endDate: { gte: today } }, data: { status: "ACTIVE" } });
     const leases = await db.lease.findMany({ where: { status: { in: ["UPCOMING", "ACTIVE"] } } });
     for (const l of leases) {
       const next = await refreshLeaseStatus(db, l, today);

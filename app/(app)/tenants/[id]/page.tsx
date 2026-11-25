@@ -16,6 +16,7 @@ import { formatMoney } from "@/lib/money";
 import { balancesForLeases } from "@/lib/services/leases";
 import { deleteTenant, setTenantArchived } from "../actions";
 import { TenantExtras } from "./extras";
+import { PortalAccess } from "./portal-access";
 
 export default async function TenantPage({ params }: { params: Promise<{ id: string }> }) {
   const ctx = await requirePagePermission("tenant.view");
@@ -159,6 +160,7 @@ export default async function TenantPage({ params }: { params: Promise<{ id: str
           </CardContent>
         </Card>
         <TenantExtras ctx={ctx} tenantId={id} />
+        <PortalAccess ctx={ctx} tenantId={id} email={tenant.email} />
         <Documents ctx={ctx} entityType="TENANT" entityId={id} kinds={["ID_DOCUMENT", "OTHER"]} title="ID and documents" revalidate={`/tenants/${id}`} canEdit={canEdit} />
       </div>
     </>

@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
-import { redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
+import { env } from "./env";
 import { headers } from "next/headers";
 import { auth } from "@/auth";
 import { prisma, scopedDb, type ScopedDb } from "./db";
@@ -8,7 +9,7 @@ import { can, isPropertyRestricted, PermissionError, type Permission } from "./p
 import type { Role } from "./constants";
 
 export type Ctx = {
-  user: { id: string; name: string; email: string; role: Role; tenantId: string | null; totpEnabled: boolean };
+  user: { id: string; name: string; email: string; role: Role; tenantId: string | null; totpEnabled: boolean; mustChangePassword: boolean };
   org: {
     id: string;
     name: string;
@@ -34,9 +35,11 @@ export const getCtx = cache(async (): Promise<Ctx | null> => {
   });
   if (!user || !user.active || !user.organization.active) return null;
   if (user.sessionVersion !== session.user.sessionVersion) return null;
+  // Tenant accounts stop working as soon as the portal is switched off.
+  if (user.role === "TENANT" && (!env.tenantPortalEnabled || !user.tenantId)) return null;
   const role = user.role as Role;
   return {
-    user: { id: user.id, name: user.name, email: user.email, role, tenantId: user.tenantId, totpEnabled: user.totpEnabled },
+    user: { id: user.id, name: user.name, email: user.email, role, tenantId: user.tenantId, totpEnabled: user.totpEnabled, mustChangePassword: user.mustChangePassword },
     org: {
       id: user.organization.id,
       name: user.organization.name,
@@ -63,6 +66,15 @@ export async function requireStaff(): Promise<Ctx> {
   const ctx = await requireUser();
   if (ctx.role === "TENANT") redirect("/portal");
   return ctx;
+}
+
+/** For tenant portal pages: only signed-in tenant accounts, and only when the portal is switched on. */
+export async function requireTenant(): Promise<Ctx & { user: { tenantId: string } }> {
+  if (!env.tenantPortalEnabled) notFound();
+  const ctx = await getCtx();
+  if (!ctx) redirect("/login");
+  if (ctx.role !== "TENANT") redirect("/dashboard");
+  return ctx as Ctx & { user: { tenantId: string } };
 }
 
 /** For pages: shows the "no access" page when the permission is missing. */

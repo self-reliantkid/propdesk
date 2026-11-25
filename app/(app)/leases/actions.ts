@@ -85,7 +85,8 @@ export async function renewLease(id: string, _: ActionState, fd: FormData): Prom
     const oldEnd = addDays(data.startDate, -1);
     if (oldEnd < old.startDate) throw new UserError("The new start date must be after the current lease started.", "startDate");
     await ctx.db.charge.deleteMany({ where: { leaseId: id, type: "RENT", periodStart: { gt: oldEnd } } });
-    await ctx.db.lease.update({ where: { id }, data: { endDate: oldEnd, status: "RENEWED" } });
+    // The old lease stays in force (ACTIVE) until its new end date; the daily job marks it RENEWED after that.
+    await ctx.db.lease.update({ where: { id }, data: { endDate: oldEnd, status: oldEnd < today ? "RENEWED" : old.status } });
     const lease = await createLeaseRecord(
       ctx.db,
       ctx.orgId,
@@ -121,9 +122,10 @@ export async function terminateLease(id: string, _: ActionState, fd: FormData): 
   return handle(fd, async () => {
     const ctx = await requirePermission("lease.edit");
     const data = parseForm(terminateSchema, fd);
-    const lease = await ctx.db.lease.findUnique({ where: { id }, include: { tenant: true } });
+    const lease = await ctx.db.lease.findUnique({ where: { id }, include: { tenant: true, renewedBy: true } });
     if (!lease) throw new UserError("Lease not found.");
     if (["TERMINATED", "RENEWED"].includes(lease.status)) throw new UserError("This lease has already ended.");
+    if (lease.renewedBy) throw new UserError("This lease has already been renewed. End the newer lease instead.");
     if (data.endDate < lease.startDate) throw new UserError("The end date cannot be before the lease started.", "endDate");
     const before = lease;
     const after = await terminateLeaseRecord(ctx.db, id, data.endDate, data.reason, todayIn(ctx.org.timezone));

@@ -1,4 +1,5 @@
 import { getCtx } from "@/lib/session";
+import { TENANT_VISIBLE_KINDS } from "@/lib/portal";
 import { assertDocumentAccess } from "@/lib/documents";
 import { readUpload } from "@/lib/storage";
 import type { EntityType } from "@/lib/constants";
@@ -16,7 +17,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
     if (ctx.role === "TENANT") {
       // Portal tenants may only open files attached to their own repair requests.
       const job = doc.entityType === "MAINTENANCE" ? await ctx.db.maintenanceJob.findUnique({ where: { id: doc.entityId } }) : null;
-      if (!job || !ctx.user.tenantId || job.tenantId !== ctx.user.tenantId) throw new PermissionError();
+      if (!job || !ctx.user.tenantId || job.tenantId !== ctx.user.tenantId || !TENANT_VISIBLE_KINDS.has(doc.kind)) throw new PermissionError();
     } else {
       assertDocumentAccess(ctx, doc.entityType as EntityType, doc.kind, "view", doc.propertyId);
     }
