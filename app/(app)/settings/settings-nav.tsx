@@ -3,21 +3,11 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
-const TABS = [
-  { href: "/settings/organization", label: "Organisation" },
-  { href: "/settings/users", label: "Staff accounts" },
-  { href: "/settings/categories", label: "Repair categories" },
-  { href: "/settings/templates", label: "Inspection checklists" },
-  { href: "/settings/notifications", label: "Notification log" },
-  { href: "/settings/backups", label: "Backups" },
-  { href: "/settings/audit", label: "Audit log" },
-];
-
-export function SettingsNav() {
+export function SettingsNav({ tabs }: { tabs: { href: string; label: string }[] }) {
   const pathname = usePathname();
   return (
-    <nav className="bg-muted flex gap-1 overflow-x-auto rounded-lg p-1" aria-label="Settings sections">
-      {TABS.map((t) => (
+    <nav className="bg-muted flex gap-1 overflow-x-auto rounded-lg p-1 no-print" aria-label="Settings sections">
+      {tabs.map((t) => (
         <Link
           key={t.href}
           href={t.href}

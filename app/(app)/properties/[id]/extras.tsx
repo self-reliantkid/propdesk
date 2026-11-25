@@ -1,22 +1,122 @@
 // Property page sections contributed by other modules.
+import Link from "next/link";
+import { ClipboardCheck, FileDown, Hammer, Plus, Wrench } from "lucide-react";
 import type { Ctx } from "@/lib/session";
 import { TabsContent, TabsTrigger } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
+import { StatCard } from "@/components/stat-card";
+import { StatusBadge } from "@/components/status-badge";
 import { LeaseHistory } from "@/components/lease-history";
+import { JobList } from "@/components/job-list";
+import { OPEN_JOB_STATUSES } from "@/lib/constants";
+import { formatDate } from "@/lib/dates";
+import { formatMoney } from "@/lib/money";
 
-export async function PropertyStats(_: { ctx: Ctx; propertyId: string }) {
-  return null;
+export async function PropertyStats({ ctx, propertyId }: { ctx: Ctx; propertyId: string }) {
+  const [open, lifetime] = await Promise.all([
+    ctx.db.maintenanceJob.count({ where: { propertyId, status: { in: OPEN_JOB_STATUSES } } }),
+    ctx.can("maintenance.costs") ? ctx.db.maintenanceJob.aggregate({ where: { propertyId, status: { in: ["COMPLETED", "CLOSED"] } }, _sum: { actualCost: true }, _count: true }) : null,
+  ]);
+  return (
+    <>
+      <StatCard label="Open repairs" value={open} icon={Wrench} tone={open ? "warn" : "good"} href={`/maintenance?property=${propertyId}`} />
+      {lifetime && <StatCard label="Lifetime repair cost" value={formatMoney(lifetime._sum.actualCost ?? 0, ctx.org.currency)} sub={`${lifetime._count} repairs completed`} icon={Hammer} />}
+    </>
+  );
 }
 
 export function PropertyExtraTriggers({ ctx }: { ctx: Ctx }) {
-  return <>{ctx.can("lease.view") && <TabsTrigger value="tenants">Tenants</TabsTrigger>}</>;
+  return (
+    <>
+      {ctx.can("lease.view") && <TabsTrigger value="tenants">Tenants</TabsTrigger>}
+      {ctx.can("maintenance.view") && <TabsTrigger value="repairs">Repairs</TabsTrigger>}
+      {ctx.can("inspection.view") && <TabsTrigger value="inspections">Inspections</TabsTrigger>}
+    </>
+  );
 }
 
 export async function PropertyExtraTabs({ ctx, propertyId }: { ctx: Ctx; propertyId: string }) {
+  const inspections = ctx.can("inspection.view")
+    ? await ctx.db.inspection.findMany({ where: { propertyId }, orderBy: { scheduledFor: "desc" }, include: { unit: { select: { unitNumber: true } } } })
+    : [];
   return (
     <>
       {ctx.can("lease.view") && (
         <TabsContent value="tenants">
           <LeaseHistory ctx={ctx} where={{ unit: { propertyId } }} showUnit />
+        </TabsContent>
+      )}
+      {ctx.can("maintenance.view") && (
+        <TabsContent value="repairs">
+          <Card>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+              <div>
+                <CardTitle>Repair history</CardTitle>
+                <CardDescription>Every repair on this building, newest first.</CardDescription>
+              </div>
+              {ctx.can("maintenance.create") && (
+                <Button asChild size="sm">
+                  <Link href={`/maintenance/new?propertyId=${propertyId}`}>
+                    <Plus /> Log a repair
+                  </Link>
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent>
+              <JobList ctx={ctx} where={{ propertyId }} />
+            </CardContent>
+          </Card>
+        </TabsContent>
+      )}
+      {ctx.can("inspection.view") && (
+        <TabsContent value="inspections">
+          <Card>
+            <CardHeader className="flex-row flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2">
+                <ClipboardCheck className="size-4" /> Inspections
+              </CardTitle>
+              <div className="flex gap-2">
+                <Button asChild variant="outline" size="sm">
+                  <a href={`/api/reports/survey?propertyId=${propertyId}`} target="_blank" rel="noreferrer">
+                    <FileDown /> Survey report
+                  </a>
+                </Button>
+                {ctx.can("inspection.perform") && (
+                  <Button asChild size="sm">
+                    <Link href={`/inspections/new?propertyId=${propertyId}`}>
+                      <Plus /> Start inspection
+                    </Link>
+                  </Button>
+                )}
+              </div>
+            </CardHeader>
+            <CardContent>
+              {inspections.length === 0 ? (
+                <p className="text-muted-foreground text-sm">No inspections yet.</p>
+              ) : (
+                <ul className="divide-y rounded-lg border">
+                  {inspections.map((i) => (
+                    <li key={i.id}>
+                      <Link href={`/inspections/${i.id}`} className="hover:bg-muted/40 flex items-center justify-between gap-2 p-3">
+                        <span className="min-w-0">
+                          <span className="block text-sm font-medium">{i.title}</span>
+                          <span className="text-muted-foreground block text-xs">
+                            {formatDate(i.inspectedAt ?? i.scheduledFor, ctx.org.dateFormat)}
+                            {i.unit ? ` · Unit ${i.unit.unitNumber}` : ""}
+                          </span>
+                        </span>
+                        <span className="flex gap-1">
+                          {i.overallRating && <StatusBadge kind="condition" value={i.overallRating} />}
+                          <StatusBadge kind="inspection" value={i.status} />
+                        </span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
         </TabsContent>
       )}
     </>

@@ -15,7 +15,7 @@ const ALL: (NavItem & { perm: Permission })[] = [
   { href: "/contractors", label: "Contractors", icon: "contractors", perm: "contractor.view", group: "Buildings" },
   { href: "/reports", label: "Reports", icon: "reports", perm: "reports.operational", group: "Admin" },
   { href: "/data", label: "Import & export", icon: "data", perm: "data.export", group: "Admin" },
-  { href: "/settings", label: "Settings", icon: "settings", perm: "settings.manage", group: "Admin" },
+  { href: "/settings", label: "Settings", icon: "settings", perm: "inspection.manage", group: "Admin" },
 ];
 
 export function navFor(can: (p: Permission) => boolean): NavItem[] {

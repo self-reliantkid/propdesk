@@ -1,4 +1,7 @@
 import { redirect } from "next/navigation";
-export default function SettingsIndex() {
-  redirect("/settings/organization");
+import { requirePagePermission } from "@/lib/session";
+
+export default async function SettingsIndex() {
+  const ctx = await requirePagePermission("inspection.manage");
+  redirect(ctx.can("settings.manage") ? "/settings/organization" : "/settings/categories");
 }

@@ -39,24 +39,29 @@ export function ActionForm({
   encType?: string;
   id?: string;
 }) {
-  const [state, formAction] = useActionState(action, {});
   const router = useRouter();
   const ref = useRef<HTMLFormElement>(null);
-  const onSuccessRef = useRef(onSuccess);
-  onSuccessRef.current = onSuccess;
+  const cfg = useRef({ successMessage, onSuccess, resetOnSuccess });
+  cfg.current = { successMessage, onSuccess, resetOnSuccess };
+
+  // Side effects run inside the action itself (not in an effect on the returned state), so they
+  // still happen if the surrounding tree re-renders or remounts after the server revalidates.
+  const [state, formAction] = useActionState(async (prev: ActionState, fd: FormData) => {
+    const r = await action(prev, fd);
+    const c = cfg.current;
+    if (r.ok) {
+      const msg = r.message ?? c.successMessage;
+      if (msg) toast.success(msg);
+      if (c.resetOnSuccess) ref.current?.reset();
+      c.onSuccess?.(r);
+      if (r.redirectTo) router.push(r.redirectTo);
+      else router.refresh();
+    }
+    return r;
+  }, {});
 
   useEffect(() => {
-    if (state.ok) {
-      const msg = state.message ?? successMessage;
-      if (msg) toast.success(msg);
-      if (resetOnSuccess) ref.current?.reset();
-      onSuccessRef.current?.(state);
-      if (state.redirectTo) router.push(state.redirectTo);
-      else router.refresh();
-    } else if (state.error) {
-      ref.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    if (state.error) ref.current?.querySelector<HTMLElement>("[aria-invalid=true]")?.focus();
   }, [state]);
 
   return (
