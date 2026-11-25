@@ -1,0 +1,627 @@
+// PropertyDesk data model.
+// Portable between PostgreSQL and SQLite: no native enums, no Json columns, no @db.* types.
+// "Enum" fields are Strings validated in lib/constants.ts. Money is Int minor units (pesewas).
+// Every business table carries organizationId; access goes through lib/db scopedDb(orgId).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Organization {
+  id         String   @id @default(cuid())
+  name       String
+  slug       String   @unique
+  currency   String   @default("GHS")
+  dateFormat String   @default("dd/MM/yyyy")
+  timezone   String   @default("Africa/Accra")
+  phone      String?
+  email      String?
+  address    String?
+  active     Boolean  @default(true)
+
+  // Reminder lead times (days)
+  rentReminderDays       Int @default(3)
+  overdueReminderEvery   Int @default(7)
+  leaseExpiryDays        Int @default(60)
+  insuranceReminderDays  Int @default(30)
+  inspectionReminderDays Int @default(7)
+  receiptPrefix          String @default("RCT")
+  nextReceiptNo          Int    @default(1)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  users               User[]
+  properties          Property[]
+  units               Unit[]
+  tenants             Tenant[]
+  leases              Lease[]
+  charges             Charge[]
+  payments            Payment[]
+  documents           Document[]
+  defectCategories    DefectCategory[]
+  contractors         Contractor[]
+  maintenanceJobs     MaintenanceJob[]
+  inspectionTemplates InspectionTemplate[]
+  inspections         Inspection[]
+  schedules           PreventiveSchedule[]
+  expenses            Expense[]
+  notifications       Notification[]
+  auditLogs           AuditLog[]
+  utilityAccounts     UtilityAccount[]
+  maintenanceUpdates  MaintenanceUpdate[]
+  inspectionItems     InspectionItem[]
+  templateItems       InspectionTemplateItem[]
+  assignments         PropertyAssignment[]
+}
+
+model User {
+  id             String    @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  email          String    @unique
+  name           String
+  phone          String?
+  passwordHash   String
+  role           String    // OWNER | MANAGER | CARETAKER | TENANT
+  active         Boolean   @default(true)
+  sessionVersion Int       @default(1)
+  totpSecret     String?
+  totpEnabled    Boolean   @default(false)
+  tenantId       String?   @unique
+  tenant         Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
+  lastLoginAt    DateTime?
+  mustChangePassword Boolean @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  assignments        PropertyAssignment[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  assignedJobs       MaintenanceJob[]       @relation("JobAssignee")
+  reportedJobs       MaintenanceJob[]       @relation("JobReporter")
+  maintenanceUpdates MaintenanceUpdate[]
+  inspections        Inspection[]
+  schedules          PreventiveSchedule[]
+  paymentsRecorded   Payment[]
+  documents          Document[]
+
+  @@index([organizationId])
+}
+
+model PropertyAssignment {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  createdAt      DateTime @default(now())
+
+  @@unique([userId, propertyId])
+  @@index([organizationId])
+}
+
+model Property {
+  id                    String    @id @default(cuid())
+  organizationId        String
+  organization          Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name                  String
+  address               String
+  city                  String?
+  region                String?
+  gpsAddress            String?
+  type                  String    // HOUSE | APARTMENT_BLOCK | COMMERCIAL | MIXED_USE | LAND | OTHER
+  plannedUnits          Int       @default(1)
+  size                  Float?
+  sizeUnit              String    @default("sqm")
+  yearBuilt             Int?
+  purchaseDate          DateTime?
+  purchasePrice         Int?
+  insuranceProvider     String?
+  insurancePolicyNo     String?
+  insuranceRenewalDate  DateTime?
+  notes                 String?
+  archived              Boolean   @default(false)
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  units           Unit[]
+  utilityAccounts UtilityAccount[]
+  assignments     PropertyAssignment[]
+  maintenanceJobs MaintenanceJob[]
+  inspections     Inspection[]
+  schedules       PreventiveSchedule[]
+  expenses        Expense[]
+
+  @@index([organizationId])
+}
+
+model UtilityAccount {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId         String?
+  unit           Unit?    @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  utility        String   // ELECTRICITY | WATER | GAS | INTERNET | WASTE | PROPERTY_RATE | OTHER
+  provider       String?
+  accountNumber  String
+  meterNumber    String?
+  notes          String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId])
+}
+
+model Unit {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitNumber     String
+  description    String?
+  size           Float?
+  bedrooms       Int?
+  bathrooms      Int?
+  rentAmount     Int      @default(0)
+  status         String   @default("VACANT") // VACANT | OCCUPIED | MAINTENANCE
+  notes          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  leases          Lease[]
+  maintenanceJobs MaintenanceJob[]
+  expenses        Expense[]
+  inspections     Inspection[]
+  utilityAccounts UtilityAccount[]
+
+  @@unique([propertyId, unitNumber])
+  @@index([organizationId])
+}
+
+model Tenant {
+  id               String   @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  fullName         String
+  phone            String
+  altPhone         String?
+  email            String?
+  idType           String?  // GHANA_CARD | PASSPORT | VOTER_ID | DRIVERS_LICENSE | OTHER
+  idNumber         String?
+  occupation       String?
+  employer         String?
+  emergencyName    String?
+  emergencyPhone   String?
+  emergencyRelation String?
+  notes            String?
+  archived         Boolean  @default(false)
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  leases   Lease[]
+  payments Payment[]
+  user     User?
+
+  @@index([organizationId])
+}
+
+model Lease {
+  id                String    @id @default(cuid())
+  organizationId    String
+  organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  unitId            String
+  unit              Unit      @relation(fields: [unitId], references: [id], onDelete: Restrict)
+  tenantId          String
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  startDate         DateTime
+  endDate           DateTime?
+  rentAmount        Int
+  frequency         String    // WEEKLY | MONTHLY | QUARTERLY | SEMI_ANNUAL | ANNUAL
+  dueDay            Int       @default(1) // day of month (1-28) for monthly-type schedules
+  advanceMonths     Int       @default(0) // rent paid in advance at signing (informational)
+  depositAmount     Int       @default(0)
+  depositStatus     String    @default("HELD") // HELD | REFUNDED | PARTLY_REFUNDED | APPLIED | NONE
+  depositRefunded   Int       @default(0)
+  status            String    @default("ACTIVE") // UPCOMING | ACTIVE | ENDED | TERMINATED | RENEWED
+  terminatedAt      DateTime?
+  terminationReason String?
+  previousLeaseId   String?   @unique
+  previousLease     Lease?    @relation("LeaseRenewal", fields: [previousLeaseId], references: [id], onDelete: SetNull)
+  renewedBy         Lease?    @relation("LeaseRenewal")
+  chargesGeneratedThrough DateTime?
+  notes             String?
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+
+  charges  Charge[]
+  payments Payment[]
+
+  @@index([organizationId])
+  @@index([unitId])
+  @@index([tenantId])
+}
+
+model Charge {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leaseId        String
+  lease          Lease    @relation(fields: [leaseId], references: [id], onDelete: Cascade)
+  type           String   @default("RENT") // RENT | LATE_FEE | UTILITY | OTHER
+  description    String
+  periodStart    DateTime
+  periodEnd      DateTime
+  dueDate        DateTime
+  amount         Int
+  createdAt      DateTime @default(now())
+
+  @@unique([leaseId, type, periodStart])
+  @@index([organizationId])
+  @@index([dueDate])
+}
+
+model Payment {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  leaseId        String
+  lease          Lease    @relation(fields: [leaseId], references: [id], onDelete: Restrict)
+  tenantId       String
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Restrict)
+  amount         Int
+  paidAt         DateTime
+  method         String   // CASH | MOBILE_MONEY | BANK_TRANSFER | CHEQUE | CARD | OTHER
+  reference      String?
+  notes          String?
+  receiptNo      String
+  recordedById   String?
+  recordedBy     User?    @relation(fields: [recordedById], references: [id], onDelete: SetNull)
+  voided         Boolean  @default(false)
+  voidReason     String?
+  createdAt      DateTime @default(now())
+
+  @@unique([organizationId, receiptNo])
+  @@index([organizationId])
+  @@index([leaseId])
+}
+
+model Document {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  entityType     String   // PROPERTY | UNIT | TENANT | LEASE | MAINTENANCE | INSPECTION | INSPECTION_ITEM | EXPENSE | CONTRACTOR
+  entityId       String
+  kind           String   // PHOTO | SIGNED_LEASE | ID_DOCUMENT | QUOTATION | BEFORE_PHOTO | AFTER_PHOTO | RECEIPT | OTHER
+  propertyId     String?  // denormalised for caretaker access checks
+  fileName       String
+  storedName     String   @unique
+  mimeType       String
+  size           Int
+  caption        String?
+  uploadedById   String?
+  uploadedBy     User?    @relation(fields: [uploadedById], references: [id], onDelete: SetNull)
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, entityType, entityId])
+}
+
+model DefectCategory {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  defectTypes    String?  // newline-separated list of common defect types for this category
+  active         Boolean  @default(true)
+  sortOrder      Int      @default(0)
+  createdAt      DateTime @default(now())
+
+  jobs          MaintenanceJob[]
+  templateItems InspectionTemplateItem[]
+  inspectionItems InspectionItem[]
+  schedules     PreventiveSchedule[]
+
+  @@unique([organizationId, name])
+}
+
+model Contractor {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  company        String?
+  trade          String?
+  phone          String
+  altPhone       String?
+  email          String?
+  address        String?
+  notes          String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  jobs MaintenanceJob[]
+
+  @@index([organizationId])
+}
+
+model MaintenanceJob {
+  id               String    @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  reference        String    // human friendly e.g. MJ-0012
+  propertyId       String
+  property         Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId           String?
+  unit             Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  categoryId       String?
+  category         DefectCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  title            String
+  description      String
+  defectType       String?
+  location         String?   // e.g. "Master bedroom ceiling"
+  urgency          String    @default("MEDIUM") // EMERGENCY | HIGH | MEDIUM | LOW
+  status           String    @default("REPORTED") // REPORTED | ASSESSED | QUOTED | APPROVED | IN_PROGRESS | COMPLETED | CLOSED | CANCELLED
+  source           String    @default("STAFF")    // STAFF | TENANT | INSPECTION | PREVENTIVE
+  reportedByName   String?
+  reportedById     String?
+  reportedBy       User?     @relation("JobReporter", fields: [reportedById], references: [id], onDelete: SetNull)
+  reportedAt       DateTime  @default(now())
+  contractorId     String?
+  contractor       Contractor? @relation(fields: [contractorId], references: [id], onDelete: SetNull)
+  assignedUserId   String?
+  assignedUser     User?     @relation("JobAssignee", fields: [assignedUserId], references: [id], onDelete: SetNull)
+  estimatedCost    Int?
+  quotedCost       Int?
+  actualCost       Int?
+  approvedAt       DateTime?
+  startedAt        DateTime?
+  completedAt      DateTime?
+  closedAt         DateTime?
+  dueDate          DateTime?
+  contractorRating Int?      // 1-5, given when job is completed
+  ratingNotes      String?
+  resolutionNotes  String?
+  scheduleId       String?
+  schedule         PreventiveSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  tenantId         String?   // set when reported through the tenant portal
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  updates         MaintenanceUpdate[]
+  expense         Expense?
+  inspectionItems InspectionItem[]
+
+  @@unique([organizationId, reference])
+  @@index([organizationId, status])
+  @@index([propertyId])
+}
+
+model MaintenanceUpdate {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  jobId          String
+  job            MaintenanceJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  fromStatus     String?
+  toStatus       String?
+  note           String?
+  createdAt      DateTime @default(now())
+
+  @@index([jobId])
+}
+
+model InspectionTemplate {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  name           String
+  description    String?
+  active         Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  items       InspectionTemplateItem[]
+  inspections Inspection[]
+  schedules   PreventiveSchedule[]
+}
+
+model InspectionTemplateItem {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  templateId     String
+  template       InspectionTemplate @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  section        String
+  label          String
+  guidance       String?
+  categoryId     String?
+  category       DefectCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  sortOrder      Int      @default(0)
+
+  @@index([templateId])
+}
+
+model Inspection {
+  id             String    @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId         String?
+  unit           Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  templateId     String?
+  template       InspectionTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  title          String
+  inspectorId    String?
+  inspector      User?     @relation(fields: [inspectorId], references: [id], onDelete: SetNull)
+  inspectorName  String?
+  scheduledFor   DateTime?
+  inspectedAt    DateTime?
+  status         String    @default("DRAFT") // SCHEDULED | DRAFT | COMPLETED
+  overallRating  String?   // GOOD | FAIR | POOR | CRITICAL
+  summary        String?
+  scheduleId     String?
+  schedule       PreventiveSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  items InspectionItem[]
+
+  @@index([organizationId])
+  @@index([propertyId])
+}
+
+model InspectionItem {
+  id               String   @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  inspectionId     String
+  inspection       Inspection @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  section          String
+  label            String
+  categoryId       String?
+  category         DefectCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  rating           String?  // GOOD | FAIR | POOR | CRITICAL | NA
+  notes            String?
+  repairNeeded     Boolean  @default(false)
+  estimatedCost    Int?
+  sortOrder        Int      @default(0)
+  maintenanceJobId String?
+  maintenanceJob   MaintenanceJob? @relation(fields: [maintenanceJobId], references: [id], onDelete: SetNull)
+
+  @@index([inspectionId])
+}
+
+model PreventiveSchedule {
+  id             String    @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  propertyId     String
+  property       Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  categoryId     String?
+  category       DefectCategory? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+  templateId     String?
+  template       InspectionTemplate? @relation(fields: [templateId], references: [id], onDelete: SetNull)
+  title          String
+  description    String?
+  kind           String    @default("TASK") // TASK (creates maintenance job) | INSPECTION (creates inspection)
+  intervalMonths Int       @default(6)
+  nextDueDate    DateTime
+  leadDays       Int       @default(14)
+  assignedUserId String?
+  assignedUser   User?     @relation(fields: [assignedUserId], references: [id], onDelete: SetNull)
+  active         Boolean   @default(true)
+  lastGeneratedFor DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  jobs        MaintenanceJob[]
+  inspections Inspection[]
+
+  @@index([organizationId])
+}
+
+model Expense {
+  id               String    @id @default(cuid())
+  organizationId   String
+  organization     Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  propertyId       String
+  property         Property  @relation(fields: [propertyId], references: [id], onDelete: Cascade)
+  unitId           String?
+  unit             Unit?     @relation(fields: [unitId], references: [id], onDelete: SetNull)
+  category         String    // TAX | INSURANCE | REPAIR | UTILITY | MANAGEMENT | CLEANING | SECURITY | LEGAL | OTHER
+  description      String
+  amount           Int
+  date             DateTime
+  vendor           String?
+  reference        String?
+  paymentMethod    String?
+  maintenanceJobId String?   @unique
+  maintenanceJob   MaintenanceJob? @relation(fields: [maintenanceJobId], references: [id], onDelete: SetNull)
+  notes            String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  @@index([organizationId, date])
+  @@index([propertyId])
+}
+
+model Notification {
+  id             String    @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  channel        String    // IN_APP | EMAIL | SMS | WHATSAPP
+  type           String    // RENT_DUE | RENT_OVERDUE | LEASE_EXPIRY | INSURANCE_RENEWAL | INSPECTION_DUE | MAINTENANCE_DUE | MAINTENANCE_UPDATE | SYSTEM | BACKUP
+  recipient      String?   // email address / phone number for external channels
+  title          String
+  body           String
+  link           String?
+  status         String    @default("PENDING") // PENDING | SENT | FAILED | SKIPPED
+  error          String?
+  dedupeKey      String?
+  readAt         DateTime?
+  sentAt         DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([organizationId, channel, dedupeKey])
+  @@index([organizationId, userId, readAt])
+  @@index([createdAt])
+}
+
+model AuditLog {
+  id             String   @id @default(cuid())
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  userId         String?
+  user           User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  userName       String?
+  action         String   // CREATE | UPDATE | DELETE | LOGIN | LOGIN_FAILED | EXPORT | IMPORT | BACKUP | RESTORE | SETTINGS
+  entityType     String
+  entityId       String?
+  summary        String
+  changes        String?  // JSON text: { field: [before, after] }
+  ip             String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+}
+
+// ---- Deployment level (not organisation scoped) ----
+
+model LoginAttempt {
+  id        String   @id @default(cuid())
+  email     String
+  ip        String
+  success   Boolean
+  createdAt DateTime @default(now())
+
+  @@index([email, ip, createdAt])
+}
+
+model BackupRecord {
+  id         String    @id @default(cuid())
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  status     String    // RUNNING | SUCCESS | FAILED
+  trigger    String    // SCHEDULED | MANUAL
+  fileName   String?
+  locations  String?   // comma separated: local, s3
+  sizeBytes  Int?
+  error      String?
+}

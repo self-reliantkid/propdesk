@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.env
+.env.local
+data/
+backups/
+*.db
+*.db-journal
+coverage
+next-env.d.ts
+*.tsbuildinfo
+tests/.tmp
