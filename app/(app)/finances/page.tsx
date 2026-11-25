@@ -44,7 +44,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Sea
         description="Rent received against money spent, per property. Only owners can see this page."
         actions={
           <Button asChild variant="outline" size="lg">
-            <a href={`/api/reports/yearly?year=${year}${property ? `&property=${property}` : ""}`} target="_blank" rel="noreferrer">
+            <a href={`/api/reports?kind=profit&range=year&year=${year}${property ? `&property=${property}` : ""}`} target="_blank" rel="noreferrer">
               <FileDown /> Yearly report PDF
             </a>
           </Button>
@@ -63,7 +63,7 @@ export default async function FinancesPage({ searchParams }: { searchParams: Sea
         <StatCard label="Profit" value={formatMoney(t.profit, cur)} tone={t.profit >= 0 ? "good" : "bad"} icon={Wallet} />
         <StatCard label="Profit margin" value={t.income ? `${margin}%` : "—"} sub="Profit as % of income" />
       </div>
-      <div className="grid gap-4 xl:grid-cols-[1fr_22rem]">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1fr_22rem]">
         <Card>
           <CardHeader>
             <CardTitle>Month by month, {year}</CardTitle>

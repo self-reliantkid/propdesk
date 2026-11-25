@@ -45,7 +45,7 @@ export default async function NotificationLog({ searchParams }: { searchParams: 
 
   return (
     <div className="space-y-4">
-      <div className="grid gap-4 lg:grid-cols-[1fr_1fr]">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader>
             <CardTitle>Channels</CardTitle>

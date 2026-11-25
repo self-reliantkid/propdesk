@@ -18,7 +18,7 @@ export function StatCard({
   href?: string;
 }) {
   const body = (
-    <div className={cn("bg-card h-full rounded-xl border p-4 shadow-xs transition-colors", href && "hover:border-primary/40 hover:bg-accent/30")}>
+    <div className={cn("bg-card h-full min-w-0 rounded-xl border p-3 shadow-xs transition-colors sm:p-4", href && "hover:border-primary/40 hover:bg-accent/30")}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-muted-foreground text-sm font-medium">{label}</p>
         {Icon && (
@@ -33,12 +33,12 @@ export function StatCard({
           />
         )}
       </div>
-      <p className={cn("mt-2 text-2xl font-bold", tone === "bad" && "text-destructive")}>{value}</p>
+      <p className={cn("mt-2 text-lg font-bold break-words tabular-nums sm:text-2xl", tone === "bad" && "text-destructive")}>{value}</p>
       {sub && <div className="text-muted-foreground mt-1 text-xs">{sub}</div>}
     </div>
   );
   return href ? (
-    <Link href={href} className="block">
+    <Link href={href} className="block min-w-0">
       {body}
     </Link>
   ) : (
