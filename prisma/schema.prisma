@@ -227,7 +227,6 @@ model Lease {
   endDate           DateTime?
   rentAmount        Int
   frequency         String    // WEEKLY | MONTHLY | QUARTERLY | SEMI_ANNUAL | ANNUAL
-  dueDay            Int       @default(1) // day of month (1-28) for monthly-type schedules
   advanceMonths     Int       @default(0) // rent paid in advance at signing (informational)
   depositAmount     Int       @default(0)
   depositStatus     String    @default("HELD") // HELD | REFUNDED | PARTLY_REFUNDED | APPLIED | NONE
