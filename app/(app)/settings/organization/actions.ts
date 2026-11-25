@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { handle, parseForm, type ActionState } from "@/lib/actions";
 import { prisma } from "@/lib/db";
 import { requirePermission } from "@/lib/session";
-import { int, optEmail, optPhone, optText, text } from "@/lib/validation";
+import { checkbox, int, optEmail, optPhone, optText, text } from "@/lib/validation";
 import { audit } from "@/lib/audit";
 
 const schema = z.object({
@@ -27,6 +27,8 @@ const schema = z.object({
   leaseExpiryDays: int("Days before a lease ends", 1, 365),
   insuranceReminderDays: int("Days before insurance renewal", 1, 365),
   inspectionReminderDays: int("Days before an inspection", 0, 90),
+  emailStaffReminders: checkbox(),
+  remindTenants: checkbox(),
   receiptPrefix: z.string().trim().min(1).max(8).regex(/^[A-Z0-9-]+$/i, { error: "Use letters, numbers or dashes only." }),
 });
 

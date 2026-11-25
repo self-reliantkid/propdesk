@@ -74,3 +74,13 @@ export async function disableTotp(_: ActionState, fd: FormData): Promise<ActionS
     return { ok: true, message: "Two-step sign-in is now off." };
   });
 }
+
+export async function updateNotificationPrefs(_: ActionState, fd: FormData): Promise<ActionState> {
+  return handle(fd, async () => {
+    const ctx = await me();
+    const emailNotifications = fd.get("emailNotifications") === "on";
+    await prisma.user.update({ where: { id: ctx.user.id }, data: { emailNotifications } });
+    revalidatePath("/account");
+    return { ok: true, message: emailNotifications ? "You will get reminder emails." : "Reminder emails switched off. You will still see them in the app." };
+  });
+}

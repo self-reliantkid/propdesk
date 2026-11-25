@@ -1,4 +1,4 @@
-import { ActionForm, Field, FormGrid, FormSection, SubmitButton } from "@/components/form";
+import { ActionForm, CheckboxField, Field, FormGrid, FormSection, SubmitButton } from "@/components/form";
 import { prisma } from "@/lib/db";
 import { requirePagePermission } from "@/lib/session";
 import { CURRENCIES, DATE_FORMATS } from "@/lib/constants";
@@ -35,8 +35,15 @@ export default async function OrganizationSettings() {
           <Field name="overdueReminderEvery" label="Overdue rent: remind every … days" type="number" defaultValue={org.overdueReminderEvery} />
           <Field name="leaseExpiryDays" label="Lease ending: remind this many days before" type="number" defaultValue={org.leaseExpiryDays} />
           <Field name="insuranceReminderDays" label="Insurance renewal: remind this many days before" type="number" defaultValue={org.insuranceReminderDays} />
-          <Field name="inspectionReminderDays" label="Inspections: remind this many days before" type="number" defaultValue={org.inspectionReminderDays} />
+          <Field name="inspectionReminderDays" label="Inspections & scheduled repairs: remind this many days before" type="number" defaultValue={org.inspectionReminderDays} />
         </FormGrid>
+        <CheckboxField name="emailStaffReminders" label="Email reminders to staff as well as showing them in the app" defaultChecked={org.emailStaffReminders} hint="Each person can also turn emails off for themselves under My account." />
+        <CheckboxField
+          name="remindTenants"
+          label="Send reminders to tenants (rent due, overdue rent, lease ending)"
+          defaultChecked={org.remindTenants}
+          hint="Uses the tenant's email address and phone number (SMS needs an SMS provider). Payment receipts are always offered when recording a payment."
+        />
       </FormSection>
       <SubmitButton>Save settings</SubmitButton>
     </ActionForm>

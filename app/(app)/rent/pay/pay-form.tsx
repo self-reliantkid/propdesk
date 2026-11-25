@@ -35,7 +35,13 @@ export function PayForm({ leases, defaultLeaseId, today, currency }: { leases: L
         <Field name="reference" label="Reference / transaction ID" hint="e.g. Mobile money transaction ID or cheque number" />
       </FormGrid>
       <Field name="notes" label="Notes" multiline rows={2} />
-      {lease?.hasEmail && <CheckboxField name="sendReceipt" label="Email the receipt to the tenant" defaultChecked />}
+      {lease && (
+        <CheckboxField
+          name="sendReceipt"
+          label={lease.hasEmail ? "Send the receipt to the tenant (email with PDF, plus SMS if set up)" : "Send the tenant a receipt SMS (if SMS is set up)"}
+          defaultChecked={lease.hasEmail}
+        />
+      )}
       <CheckboxField name="confirmDuplicate" label="Record anyway if the reference was used before" />
       <SubmitButton pendingText="Recording…">Record payment</SubmitButton>
     </ActionForm>

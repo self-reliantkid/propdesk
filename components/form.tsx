@@ -224,7 +224,7 @@ export function CheckboxField({ name, label, defaultChecked, hint }: { name: str
   const checked = state.values ? state.values[name] === "on" : defaultChecked;
   return (
     <label className="flex items-start gap-3 rounded-lg border p-3">
-      <input type="checkbox" name={name} defaultChecked={checked} className="accent-primary mt-0.5 size-5" key={String(checked)} />
+      <input type="checkbox" id={`f-${name}`} name={name} defaultChecked={checked} className="accent-primary mt-0.5 size-5" key={String(checked)} />
       <span>
         <span className="block text-sm font-medium">{label}</span>
         {hint && <span className="text-muted-foreground block text-xs">{hint}</span>}

@@ -30,6 +30,9 @@ model Organization {
   leaseExpiryDays        Int @default(60)
   insuranceReminderDays  Int @default(30)
   inspectionReminderDays Int @default(7)
+  remindTenants          Boolean @default(false) // send rent / lease reminders to tenants by email & SMS
+  emailStaffReminders    Boolean @default(true)  // email reminders to staff as well as in-app
+  lastDailyRunAt         DateTime?
   receiptPrefix          String @default("RCT")
   nextReceiptNo          Int    @default(1)
 
@@ -77,6 +80,7 @@ model User {
   tenant         Tenant?   @relation(fields: [tenantId], references: [id], onDelete: SetNull)
   lastLoginAt    DateTime?
   mustChangePassword Boolean @default(false)
+  emailNotifications Boolean @default(true)
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 

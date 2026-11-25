@@ -2,12 +2,12 @@ import QRCode from "qrcode";
 import { ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/page-header";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ActionForm, Field, FormGrid, SubmitButton } from "@/components/form";
+import { ActionForm, CheckboxField, Field, FormGrid, SubmitButton } from "@/components/form";
 import { prisma } from "@/lib/db";
 import { requireStaff } from "@/lib/session";
 import { otpauthUrl } from "@/lib/totp";
 import { ROLES } from "@/lib/constants";
-import { changePassword, confirmTotp, disableTotp } from "./actions";
+import { changePassword, confirmTotp, disableTotp, updateNotificationPrefs } from "./actions";
 import { StartTotpButton } from "./start-totp";
 
 export const metadata = { title: "My account" };
@@ -34,6 +34,19 @@ export default async function AccountPage() {
               <Field name="confirm" label="Type the new password again" type="password" autoComplete="new-password" required />
             </FormGrid>
             <SubmitButton>Change password</SubmitButton>
+          </ActionForm>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Notifications</CardTitle>
+          <CardDescription>Reminders always appear under the bell icon. You can also get them by email ({user.email}).</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <ActionForm action={updateNotificationPrefs} successMessage="Saved.">
+            <CheckboxField name="emailNotifications" label="Email me reminders and urgent repair updates" defaultChecked={user.emailNotifications} />
+            <SubmitButton variant="outline">Save</SubmitButton>
           </ActionForm>
         </CardContent>
       </Card>
