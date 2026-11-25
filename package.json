@@ -43,7 +43,7 @@
     "next": "^15.5.29",
     "next-auth": "^5.0.0-beta.32",
     "node-cron": "^4.6.0",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.1",
     "papaparse": "^5.7.1",
     "pdfkit": "^0.21.0",
     "qrcode": "^1.5.4",
@@ -79,5 +79,8 @@
     "typescript": "^5.9.3",
     "vite-tsconfig-paths": "^6.1.1",
     "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "nodemailer": "$nodemailer"
   }
 }

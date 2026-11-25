@@ -1,5 +1,6 @@
 // Data export: GET /api/export?table=all (ZIP), ?table=json, or ?table=<name>&format=csv|xlsx
 import { getCtx } from "@/lib/session";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import { audit } from "@/lib/audit";
 import { EXPORT_TABLES, dumpOrganisation, exportTable, fullExportZip, sectionToCsv, type ExportTable } from "@/lib/export/tables";
 import { reportsToXlsx } from "@/lib/reports/render";
@@ -15,6 +16,8 @@ function download(body: BodyInit, type: string, name: string) {
 export async function GET(req: Request) {
   const ctx = await getCtx();
   if (!ctx) return new Response("Please sign in.", { status: 401 });
+  const limited = rateLimitResponse(`export:${ctx.user.id}`, 20, 3600);
+  if (limited) return limited;
   if (!ctx.can("data.export")) return new Response("Only owners can export data.", { status: 403 });
   const url = new URL(req.url);
   const table = url.searchParams.get("table") ?? "all";

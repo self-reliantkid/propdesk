@@ -9,6 +9,7 @@ import { getCtx } from "@/lib/session";
 import { generateSecret, verifyTotp } from "@/lib/totp";
 import { audit } from "@/lib/audit";
 import { PermissionError } from "@/lib/permissions";
+import { rateLimit } from "@/lib/rate-limit";
 
 async function me() {
   const ctx = await getCtx();
@@ -19,6 +20,7 @@ async function me() {
 export async function changePassword(_: ActionState, fd: FormData): Promise<ActionState> {
   return handle(fd, async () => {
     const ctx = await me();
+    rateLimit(`pw:${ctx.user.id}`, 5, 15 * 60);
     const data = z
       .object({ current: z.string().min(1, { error: "Please enter your current password." }), next: z.string(), confirm: z.string() })
       .parse(Object.fromEntries(fd));
@@ -52,6 +54,7 @@ export async function startTotpSetup(): Promise<ActionState> {
 export async function confirmTotp(_: ActionState, fd: FormData): Promise<ActionState> {
   return handle(fd, async () => {
     const ctx = await me();
+    rateLimit(`totp:${ctx.user.id}`, 8, 15 * 60);
     const code = String(fd.get("code") ?? "");
     const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.user.id } });
     if (!user.totpSecret) throw new UserError("Please start the setup again.");
@@ -66,6 +69,7 @@ export async function confirmTotp(_: ActionState, fd: FormData): Promise<ActionS
 export async function disableTotp(_: ActionState, fd: FormData): Promise<ActionState> {
   return handle(fd, async () => {
     const ctx = await me();
+    rateLimit(`totp:${ctx.user.id}`, 8, 15 * 60);
     const user = await prisma.user.findUniqueOrThrow({ where: { id: ctx.user.id } });
     if (!user.totpSecret || !verifyTotp(user.totpSecret, String(fd.get("code") ?? ""))) throw new UserError("That code is not correct.", "code");
     await prisma.user.update({ where: { id: user.id }, data: { totpEnabled: false, totpSecret: null } });

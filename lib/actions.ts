@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { PermissionError } from "./permissions";
+import { RateLimitError } from "./rate-limit";
 
 export type ActionState = {
   ok?: boolean;
@@ -54,7 +55,7 @@ export async function handle(fd: FormData | null, fn: () => Promise<ActionState 
       }
       return { ok: false, error: "Please check the highlighted fields.", fieldErrors, values };
     }
-    if (e instanceof PermissionError) return { ok: false, error: e.message, values };
+    if (e instanceof PermissionError || e instanceof RateLimitError) return { ok: false, error: e.message, values };
     if (e instanceof UserError) {
       return { ok: false, error: e.message, fieldErrors: e.field ? { [e.field]: e.message } : undefined, values };
     }

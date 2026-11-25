@@ -2,6 +2,7 @@
 // GET /api/reports?kind=pack|rent|occupancy|maintenance|expenses|profit&range=month&month=2026-03
 //     (or range=year&year=2026)&property=<id>&format=pdf|xlsx|csv
 import { getCtx } from "@/lib/session";
+import { rateLimitResponse } from "@/lib/rate-limit";
 import { prisma } from "@/lib/db";
 import { todayIn, formatDateTime } from "@/lib/dates";
 import { pdfResponse } from "@/lib/pdf";
@@ -14,6 +15,8 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const ctx = await getCtx();
   if (!ctx) return new Response("Please sign in.", { status: 401 });
+  const limited = rateLimitResponse(`report:${ctx.user.id}`, 60, 600);
+  if (limited) return limited;
   if (!ctx.can("reports.operational")) return new Response("You don't have access to reports.", { status: 403 });
   const url = new URL(req.url);
   const kind = url.searchParams.get("kind") ?? "pack";

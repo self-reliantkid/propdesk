@@ -5,10 +5,12 @@ import { requirePermission } from "@/lib/session";
 import { notify } from "@/lib/notify";
 import { runDailyJobs } from "@/lib/jobs/daily";
 import { audit } from "@/lib/audit";
+import { rateLimit } from "@/lib/rate-limit";
 
 export async function sendTestEmail(): Promise<ActionState> {
   return handle(new FormData(), async () => {
     const ctx = await requirePermission("settings.manage");
+    rateLimit(`test-email:${ctx.orgId}`, 5, 60 * 60);
     const res = await notify({
       orgId: ctx.orgId,
       type: "SYSTEM",
